@@ -38,12 +38,12 @@ class visitors(models.Model):
         (STAFF, "Staff"),
     ]
 
-    first_name = models.CharField(max_length=100)
-    last_name = models.CharField(max_length=100)
-    identifier = models.CharField(max_length=100, unique=True)
-    person_type = models.CharField(max_length=20, choices=PERSON_TYPES)
-    phone_number = models.CharField(max_length=20, blank=True)
-    organization = models.CharField(max_length=255, blank=True)
+    id = models.CharField(max_length=100)
+    full_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=100, unique=True)
+    national_id = models.CharField(max_length=20, choices=PERSON_TYPES)
+    company = models.CharField(max_length=20, blank=True)
+    
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
@@ -59,8 +59,9 @@ class visits(models.Model):
         (EXITED, "Exited"),
     ]
 
-    person = models.ForeignKey(visitors, on_delete=models.CASCADE)
-    gate = models.ForeignKey(gates, on_delete=models.PROTECT)
+    id = models.CharField(max_length=100)
+    visitor_id = models.ForeignKey(visitors, on_delete=models.CASCADE)
+    gate_id = models.ForeignKey(gates, on_delete=models.PROTECT)
     entry_time = models.DateTimeField(default=timezone.now)
     exit_time = models.DateTimeField(null=True, blank=True)
     purpose = models.TextField(blank=True)
