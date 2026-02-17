@@ -4,7 +4,20 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 
 # Create your models here.
-class Gate(models.Model):
+class users(models.Model):
+    ROLE_CHOICES = (
+        ('ADMIN', 'Admin'),
+        ('SECURITY', 'Security')        
+    )
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    gate = models.ForeignKey('gates', on_delete=models.SET_NULL, null=True, blank=True)
+
+    def __str__(self):
+        return self.user.username
+
+class gates(models.Model):
     name = models.CharField(max_length=100, unique=True)
     location = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
@@ -13,7 +26,7 @@ class Gate(models.Model):
         return self.name
 
 
-class Person(models.Model):
+class visitors(models.Model):
 
     VISITOR = "VISITOR"
     STUDENT = "STUDENT"
@@ -36,7 +49,7 @@ class Person(models.Model):
         return f"{self.first_name} {self.last_name}"
 
 
-class VisitLog(models.Model):
+class visits(models.Model):
 
     INSIDE = "INSIDE"
     EXITED = "EXITED"
@@ -46,8 +59,8 @@ class VisitLog(models.Model):
         (EXITED, "Exited"),
     ]
 
-    person = models.ForeignKey(Person, on_delete=models.CASCADE)
-    gate = models.ForeignKey(Gate, on_delete=models.PROTECT)
+    person = models.ForeignKey(visitors, on_delete=models.CASCADE)
+    gate = models.ForeignKey(gates, on_delete=models.PROTECT)
     entry_time = models.DateTimeField(default=timezone.now)
     exit_time = models.DateTimeField(null=True, blank=True)
     purpose = models.TextField(blank=True)
@@ -65,7 +78,7 @@ class VisitLog(models.Model):
     
     def clean(self):
         if self.status == 'INSIDE':
-            active_visit = VisitLog.objects.filter(
+            active_visit = visits.objects.filter(
                 person=self.person,
                 status='INSIDE'
             ).exclude(id=self.id).exists()

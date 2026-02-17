@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
-from .models import Person, Gate, VisitLog
+from .models import users, gates, visits, visitors
 
 def record_entry(request):
     if request.method == 'POST':
@@ -8,10 +8,10 @@ def record_entry(request):
         gate_id = request.POST.get('gate')
         purpose = request.POST.get('purpose')
 
-        person = get_object_or_404(Person, identifier=identifier)
-        gate = get_object_or_404(Gate, id=gate_id)
+        person = get_object_or_404(visitors, identifier=identifier)
+        gate = get_object_or_404(gates, id=gate_id)
 
-        VisitLog.objects.create(
+        visits.objects.create(
             person=person,
             gate=gate,
             purpose=purpose,
@@ -20,14 +20,14 @@ def record_entry(request):
 
         return redirect('success')
 
-    gates = Gate.objects.filter(is_active=True)
+    gates = gates.objects.filter(is_active=True)
     return render(request, 'entry.html', {'gates': gates})
 
 def record_exit(request):
     if request.method == 'POST':
         identifier = request.POST.get('identifier')
 
-        visit = VisitLog.objects.filter(
+        visit = visits.objects.filter(
             person__identifier=identifier,
             status='INSIDE'
         ).first()
@@ -48,7 +48,7 @@ from django.utils.timezone import now
 def daily_log(request):
     today = now().date()
 
-    logs = VisitLog.objects.filter(
+    logs = visits.objects.filter(
         entry_time__date=today
     ).select_related('person', 'gate')
 
