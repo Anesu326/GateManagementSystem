@@ -1,8 +1,27 @@
 <!DOCTYPE html>
 <html>
-<head><title>Gate Management</title></head>
+<head>
+    <title>Gate Management System</title>
+</head>
 <body>
-<h1>HIT Gate Management System</h1>
-{% block content %}{% endblock %}
+    <h1>Gate Management System</h1>
+
+    {% if user.is_authenticated %}
+        <h2>Welcome, {{ user.username }}!</h2>
+
+        <p>Select an action:</p>
+        <ul>
+            <li><a href="{% url 'entry' %}">Record Entry</a></li>
+            <li><a href="{% url 'exit' %}">Record Exit</a></li>
+            <li><a href="{% url 'daily_log' %}">View Daily Log</a></li>
+            <li><a href="{% url 'logout' %}">Logout</a></li>
+        </ul>
+    {% else %}
+        <p>Please <a href="{% url 'login' %}">login</a> to access the system.</p>
+    {% endif %}
+
+    {% block content %}
+    <!-- Additional page-specific content will appear here -->
+    {% endblock %}
 </body>
 </html>

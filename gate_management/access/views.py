@@ -8,18 +8,24 @@ from .decorators import role_required
 @login_required
 @role_required(['ADMIN', 'SECURITY'])
 def record_entry(request):
-    profile = request.user.userprofile
+    profile = request.user.userprofile  # Make sure UserProfile exists
 
     if request.method == 'POST':
         form = EntryForm(request.POST)
         if form.is_valid():
             visit = form.save(commit=False)
             visit.security_officer = request.user
-            # If SECURITY, force their gate
-            if profile.role == 'SECURITY':
+
+            # If SECURITY role, restrict to their gate
+            if profile.role == 'SECURITY' and profile.gate:
                 visit.gate = profile.gate
+            elif not visit.gate:
+                # If admin, ensure gate is selected
+                form.add_error('gate', 'Please select a gate.')
+                return render(request, 'entry.html', {'form': form})
+
             visit.save()
-            return redirect('daily_log')
+            return redirect('daily_log')  # Redirect to daily log after entry
     else:
         form = EntryForm()
 
