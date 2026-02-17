@@ -1,55 +1,62 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from django.utils import timezone
-from .models import users, gates, visits, visitors
+from .models import Person, Gate, VisitLog
+from .forms import EntryForm
+from .decorators import role_required
 
+@login_required
+@role_required(['ADMIN', 'SECURITY'])
 def record_entry(request):
+    profile = request.user.userprofile
+
     if request.method == 'POST':
-        identifier = request.POST.get('identifier')
-        gate_id = request.POST.get('gate')
-        purpose = request.POST.get('purpose')
+        form = EntryForm(request.POST)
+        if form.is_valid():
+            visit = form.save(commit=False)
+            visit.security_officer = request.user
+            # If SECURITY, force their gate
+            if profile.role == 'SECURITY':
+                visit.gate = profile.gate
+            visit.save()
+            return redirect('daily_log')
+    else:
+        form = EntryForm()
 
-        person = get_object_or_404(visitors, identifier=identifier)
-        gate = get_object_or_404(gates, id=gate_id)
+    return render(request, 'entry.html', {'form': form})
 
-        visits.objects.create(
-            person=person,
-            gate=gate,
-            purpose=purpose,
-            security_officer=request.user
-        )
-
-        return redirect('success')
-
-    gates = gates.objects.filter(is_active=True)
-    return render(request, 'entry.html', {'gates': gates})
-
+@login_required
+@role_required(['ADMIN', 'SECURITY'])
 def record_exit(request):
+    profile = request.user.userprofile
+
     if request.method == 'POST':
         identifier = request.POST.get('identifier')
-
-        visit = visits.objects.filter(
+        visit = VisitLog.objects.filter(
             person__identifier=identifier,
             status='INSIDE'
         ).first()
 
         if visit:
+            # SECURITY can only update their gate
+            if profile.role == 'SECURITY' and visit.gate != profile.gate:
+                return HttpResponseForbidden("Unauthorized")
             visit.exit_time = timezone.now()
             visit.status = 'EXITED'
             visit.save()
-
-        return redirect('success')
-
+        return redirect('daily_log')
     return render(request, 'exit.html')
 
-
-from django.db.models import Count
-from django.utils.timezone import now
-
+@login_required
 def daily_log(request):
-    today = now().date()
+    profile = request.user.userprofile
+    logs = VisitLog.objects.select_related('person', 'gate')
 
-    logs = visits.objects.filter(
-        entry_time__date=today
-    ).select_related('person', 'gate')
+    if profile.role == 'SECURITY':
+        logs = logs.filter(gate=profile.gate)
 
     return render(request, 'daily_log.html', {'logs': logs})
+
+@login_required
+def dashboard(request):
+    return render(request, 'base.html')
