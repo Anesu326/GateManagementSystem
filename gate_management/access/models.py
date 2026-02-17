@@ -1,88 +1,64 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.utils import timezone
-from django.core.exceptions import ValidationError
 
-# Create your models here.
-class users(models.Model):
-    ROLE_CHOICES = (
-        ('ADMIN', 'Admin'),
-        ('SECURITY', 'Security')        
-    )
-
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    gate = models.ForeignKey('gates', on_delete=models.SET_NULL, null=True, blank=True)
-
-    def __str__(self):
-        return self.user.username
-
-class gates(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    location = models.CharField(max_length=255, blank=True)
+class Gate(models.Model):
+    name = models.CharField(max_length=100)
+    location = models.CharField(max_length=200, blank=True)
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
 
+class Person(models.Model):
+    PERSON_TYPES = (
+        ('VISITOR', 'Visitor'),
+        ('STUDENT', 'Student'),
+        ('STAFF', 'Staff'),
+    )
 
-class visitors(models.Model):
-
-    VISITOR = "VISITOR"
-    STUDENT = "STUDENT"
-    STAFF = "STAFF"
-
-    PERSON_TYPES = [
-        (VISITOR, "Visitor"),
-        (STUDENT, "Student"),
-        (STAFF, "Staff"),
-    ]
-
-    id = models.CharField(max_length=100)
-    full_name = models.CharField(max_length=100)
-    phone = models.CharField(max_length=100, unique=True)
-    national_id = models.CharField(max_length=20, choices=PERSON_TYPES)
-    company = models.CharField(max_length=20, blank=True)
-    
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    identifier = models.CharField(max_length=100, unique=True)
+    person_type = models.CharField(max_length=10, choices=PERSON_TYPES)
+    phone_number = models.CharField(max_length=20, blank=True)
+    organization = models.CharField(max_length=200, blank=True)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
 
+class VisitLog(models.Model):
+    STATUS_CHOICES = (
+        ('INSIDE', 'Inside'),
+        ('EXITED', 'Exited'),
+    )
 
-class visits(models.Model):
-
-    INSIDE = "INSIDE"
-    EXITED = "EXITED"
-
-    STATUS_CHOICES = [
-        (INSIDE, "Inside"),
-        (EXITED, "Exited"),
-    ]
-
-    id = models.CharField(max_length=100)
-    visitor_id = models.ForeignKey(visitors, on_delete=models.CASCADE)
-    gate_id = models.ForeignKey(gates, on_delete=models.PROTECT)
-    entry_time = models.DateTimeField(default=timezone.now)
+    person = models.ForeignKey(Person, on_delete=models.CASCADE)
+    gate = models.ForeignKey(Gate, on_delete=models.CASCADE)
+    entry_time = models.DateTimeField(auto_now_add=True)
     exit_time = models.DateTimeField(null=True, blank=True)
     purpose = models.TextField(blank=True)
     security_officer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=INSIDE)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=["entry_time"]),
-            models.Index(fields=["status"]),
-        ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='INSIDE')
 
     def __str__(self):
         return f"{self.person} - {self.status}"
-    
-    def clean(self):
-        if self.status == 'INSIDE':
-            active_visit = visits.objects.filter(
-                person=self.person,
-                status='INSIDE'
-            ).exclude(id=self.id).exists()
 
-            if active_visit:
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.status == 'INSIDE':
+            if VisitLog.objects.filter(person=self.person, status='INSIDE').exclude(id=self.id).exists():
                 raise ValidationError("This person is already inside.")
+
+class UserProfile(models.Model):
+    ROLE_CHOICES = (
+        ('ADMIN', 'Admin'),
+        ('SECURITY', 'Security'),
+        ('STAFF', 'Staff'),
+    )
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    gate = models.ForeignKey(Gate, on_delete=models.SET_NULL, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user.username} - {self.role}"
