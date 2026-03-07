@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from .models import Person, Gate, VisitLog
-from .forms import EntryForm
+from .forms import EntryForm, VisitorForm
 from .decorators import role_required
 
 @login_required
@@ -62,6 +62,43 @@ def daily_log(request):
         logs = logs.filter(gate=profile.gate)
 
     return render(request, 'daily_log.html', {'logs': logs})
+
+@login_required
+def record_entry(request):
+    profile = request.user.userprofile
+
+    if request.method == 'POST':
+        if 'add_visitor' in request.POST:
+            visitor_form = VisitorForm(request.POST, prefix='visitor')
+            entry_form = EntryForm(prefix='entry')
+            if visitor_form.is_valid():
+                visitor = visitor_form.save()
+                # Pre-fill person in entry form
+                entry_form = EntryForm(prefix='entry', initial={'person': visitor})
+                return render(request, 'entry.html', {
+                    'visitor_form': VisitorForm(prefix='visitor'),
+                    'entry_form': entry_form,
+                    'message': 'Visitor added. Now record entry.'
+                })
+        else:
+            entry_form = EntryForm(request.POST, prefix='entry')
+            visitor_form = VisitorForm(prefix='visitor')
+            if entry_form.is_valid():
+                visit = entry_form.save(commit=False)
+                visit.security_officer = request.user
+                # If SECURITY role, force gate
+                if profile.role == 'SECURITY' and profile.gate:
+                    visit.gate = profile.gate
+                visit.save()
+                return redirect('daily_log')
+    else:
+        visitor_form = VisitorForm(prefix='visitor')
+        entry_form = EntryForm(prefix='entry')
+
+    return render(request, 'entry.html', {
+        'visitor_form': visitor_form,
+        'entry_form': entry_form
+    })
 
 @login_required
 def dashboard(request):

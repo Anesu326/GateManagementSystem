@@ -1,12 +1,24 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Record Entry</h2>
+<h2>Record Visitor Entry</h2>
 
+{% if message %}
+<p style="color:green">{{ message }}</p>
+{% endif %}
+
+<h3>Add New Visitor</h3>
 <form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Add Entry</button>
+    {% csrf_token %}
+    {{ visitor_form.as_p }}
+    <button type="submit" name="add_visitor">Add Visitor</button>
+</form>
+
+<h3>Record Entry</h3>
+<form method="post">
+    {% csrf_token %}
+    {{ entry_form.as_p }}
+    <button type="submit">Record Entry</button>
 </form>
 
 <a href="{% url 'dashboard' %}">Back to Dashboard</a>
